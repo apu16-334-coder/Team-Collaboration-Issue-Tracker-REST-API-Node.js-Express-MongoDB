@@ -24,7 +24,7 @@ const {
 // POST /api/v1/issues      → create issue
 // GET  /api/v1/issues     → get all issues
 router.route("/")
-    .post(restrictTo('team_lead', 'member'), createIssue) 
+    .post(restrictTo('team_lead', 'member'), createIssue)
     .get(restrictTo('admin'), getAllIssues)
 
 // admin/ team_lead/ member: get a particular issue by id;

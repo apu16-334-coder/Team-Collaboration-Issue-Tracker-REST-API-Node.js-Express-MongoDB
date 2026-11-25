@@ -36,7 +36,7 @@ class ApiFeatures {
         if (this.customQueryObj.status) {
             const statuses = this.customQueryObj.status.split(',');
             const filterStatuses = statuses.filter(s => !statusBlackListValues.includes(s));
-            this.customQueryObj.status = filterStatuses.join(' ');
+            this.customQueryObj.status = filterStatuses.join(',');
         }
 
         // Convert comma-separated values to MongoDB $in operator
