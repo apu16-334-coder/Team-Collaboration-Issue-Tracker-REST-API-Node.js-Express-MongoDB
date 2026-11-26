@@ -13,6 +13,7 @@ const {
     getIssue,
     updateIssue,
     deleteIssue,
+    reopenIssue,
 } = require("../controllers/issue.controller.js");
 
 // ----------------------
@@ -37,5 +38,9 @@ router.route("/:id")
     .get(getIssue)
     .patch(restrictTo('team_lead', 'member'), updateIssue)
     .delete(restrictTo('team_lead'), deleteIssue)
+
+// only lead: re-open a issue by id
+// PATCH /api/v1/issues/:id/re-open → re-open a issue
+router.patch('/:id/re-open', restrictTo('team_lead'), reopenIssue)
 
 module.exports = router;

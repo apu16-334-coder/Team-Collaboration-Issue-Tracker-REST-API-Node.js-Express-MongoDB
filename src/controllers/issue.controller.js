@@ -315,10 +315,51 @@ const deleteIssue = catchAsync(
     }
 )
 
+/**
+ * reopenIssue
+ * team_lead only: delete a particular issue by id
+ * DELETE /api/v1/issues/:id/re-open
+ */
+const reopenIssue = catchAsync(
+    /** @type {RequestHandler} */
+    async (req, res, next) => {
+        // Find Team
+        const issue = await Issues.findById(req.params.id)
+            .populate(
+                {
+                    path: 'project', select: 'title team status', populate: {
+                        path: 'team',
+                        select: 'title teamLead'
+                    }
+                }
+            );
+        if (!issue) return next(new AppError(404, 'issue is not found'));
+
+        // If the project of the issue cancelled or archived 
+        if (issue.project.status === 'cancelled' || issue.project.status === 'archived') return next(new AppError(404, 'issue is not found'));
+
+        // If issue is cancelled
+        if (issue.status !== 'cancelled') return next(new AppError(400, `issue is not already cancelled`));
+
+        // if logged user is not team lead of this issue project team
+        if (req.user.role === 'team_lead' && issue.project.team?.teamLead?.toString() !== req.user.id) {
+            return next(new AppError(403, 'Team lead can delete only his her teams projects issues'));
+        }
+
+        issue.status = 'open';
+
+        await issue.save();
+        res.status(204).send();
+    }
+)
+
+
+
 module.exports = {
     createIssue,
     getAllIssues,
     getIssue,
     updateIssue,
     deleteIssue,
+    reopenIssue,
 };
