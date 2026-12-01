@@ -164,11 +164,11 @@ const updateProject = catchAsync(
 
         // allowed fields to update
         let allowedFields = req.user.role === 'admin'
-            ? ['title', 'description', 'status', 'team', 'dueDate']
+            ? ['team', 'dueDate']
             : ['title', 'description', 'status']
 
         // Filterd allowed fields which are available 
-        const filteredBody = filtered(req.body, ...allowedFields)
+        const filteredBody = filtered(req.body, ...allowedFields);
 
         if (Object.keys(filteredBody).length === 0) return next(new AppError(400, "No valid fields to update"));
 
@@ -180,6 +180,11 @@ const updateProject = catchAsync(
 
             // If team is not active
             if (!team.isActive) return next(new AppError(400, 'Team is not active'));
+
+            if(project.team === null && project.status === 'on_hold') {
+                console.log('yes......')
+                filteredBody.status = 'active';
+            }
         }
 
         // if status is here
@@ -187,6 +192,10 @@ const updateProject = catchAsync(
             const allowedStatus = ['planning', 'active', 'on_hold', 'completed']
             // the if status is not allowed
             if (!allowedStatus.includes(filteredBody.status)) return next(new AppError(400, `Only status can set as ${allowedStatus.join(', ')}`))
+        }
+
+        if(filteredBody.team === null) {
+            filteredBody.status = 'on_hold'
         }
 
         const updatedProject = await Projects.findByIdAndUpdate(
@@ -204,7 +213,7 @@ const updateProject = catchAsync(
 
 /**
  * deleteProject
- * admin only: get a particular project by id
+ * admin only: delete a particular project by id
  * DELETE /api/v1/projects/:id(?force=true query supported)
  */
 const deleteProject = catchAsync(
@@ -221,6 +230,27 @@ const deleteProject = catchAsync(
         project.status = req.query.force && project.status !== 'completed'
             ? "cancelled"
             : "archived"
+
+        await project.save();
+        res.status(204).send();
+    }
+)
+
+/**
+ * activeProject
+ * admin only: active cancelled project by id
+ * patch /api/v1/projects/:id/activate
+ */
+const activeProject = catchAsync(
+    /** @type {RequestHandler} */
+    async (req, res, next) => {
+        // Find Team
+        const project = await Projects.findById(req.params.id)
+        if (!project) return next(new AppError(404, 'project is not found'));
+
+        if (project.status !== 'cancelled') return next(new AppError(400, `project is ${project.status}`));
+
+        project.status = 'active';
 
         await project.save();
         res.status(204).send();
@@ -312,5 +342,6 @@ module.exports = {
     getProject,
     updateProject,
     deleteProject,
-    getProjectIssues
+    getProjectIssues,
+    activeProject,
 };

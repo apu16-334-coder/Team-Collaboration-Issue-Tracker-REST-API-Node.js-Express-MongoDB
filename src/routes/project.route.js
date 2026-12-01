@@ -4,7 +4,8 @@ const {
     getProject,
     updateProject,
     deleteProject,
-    getProjectIssues
+    getProjectIssues,
+    activeProject,
 } = require("../controllers/project.controller.js");
 
 const { protect, restrictTo } = require("../middlewares/auth.middleware.js");
@@ -33,6 +34,10 @@ router.route("/:id")
     .get(getProject)
     .patch(restrictTo('admin', 'team_lead'), updateProject)
     .delete(restrictTo('admin'), deleteProject)
+
+// admin: active a project
+// GET /api/v1/projects/:id/activate
+router.patch('/:id/activate', activeProject);
 
 // admin/ team_lead/ member: get issues of a project
 // GET /api/v1/projects/:id/issues

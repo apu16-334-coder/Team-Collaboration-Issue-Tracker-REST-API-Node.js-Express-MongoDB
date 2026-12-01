@@ -117,7 +117,7 @@ class ApiFeatures {
      */
     pagination() {
         this.page = Math.max(1, parseInt(this.queryObj.page) || 1);
-        this.limit = Math.min(10, Math.max(1, parseInt(this.queryObj.limit, 10) || 10));
+        this.limit = Math.min(100, Math.max(1, parseInt(this.queryObj.limit, 10) || 10));
         this.skip = (this.page - 1) * this.limit;
 
         this.query = this.query.skip(this.skip).limit(this.limit)
