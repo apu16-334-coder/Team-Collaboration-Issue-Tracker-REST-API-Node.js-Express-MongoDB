@@ -6,6 +6,7 @@ const {
     deleteProject,
     getProjectIssues,
     activeProject,
+    changeProjectTeam,
 } = require("../controllers/project.controller.js");
 
 const { protect, restrictTo } = require("../middlewares/auth.middleware.js");
@@ -35,9 +36,13 @@ router.route("/:id")
     .patch(restrictTo('admin', 'team_lead'), updateProject)
     .delete(restrictTo('admin'), deleteProject)
 
+// admin: change team of a project
+// GET /api/v1/projects/:id/change-team
+router.patch('/:id/change-team', restrictTo('admin'), changeProjectTeam);
+
 // admin: active a project
 // GET /api/v1/projects/:id/activate
-router.patch('/:id/activate', activeProject);
+router.patch('/:id/activate', restrictTo('admin'), activeProject);
 
 // admin/ team_lead/ member: get issues of a project
 // GET /api/v1/projects/:id/issues

@@ -6,6 +6,8 @@ const AppError = require("../utils/AppError.js");
 const ApiFeatures = require("../utils/apiFeatures.js");
 const filtered = require("../utils/filtered.js");
 const stripOperators = require("../utils/stripOperators.js")
+const mongoose = require("mongoose");
+const abortAndNext = require('../utils/abortAndNext.js');
 
 /**
  * @typedef {import('express').RequestHandler} RequestHandler
@@ -137,7 +139,7 @@ const getProject = catchAsync(
 /**
  * updateProject
  * (admin, team_lead) : update a particular project by id.(team_lead can update title, description and status only)
- * PATCH /api/v1/teams/:id
+ * PATCH /api/v1/projects/:id
  */
 const updateProject = catchAsync(
     /** @type {RequestHandler} */
@@ -164,28 +166,13 @@ const updateProject = catchAsync(
 
         // allowed fields to update
         let allowedFields = req.user.role === 'admin'
-            ? ['team', 'dueDate']
+            ? ['dueDate']
             : ['title', 'description', 'status']
 
         // Filterd allowed fields which are available 
         const filteredBody = filtered(req.body, ...allowedFields);
 
         if (Object.keys(filteredBody).length === 0) return next(new AppError(400, "No valid fields to update"));
-
-        // check if team is here
-        if (filteredBody.team) {
-            // find team
-            const team = await Teams.findById(filteredBody.team).select('isActive');
-            if (!team) return next(new AppError(404, 'Team is not found'));
-
-            // If team is not active
-            if (!team.isActive) return next(new AppError(400, 'Team is not active'));
-
-            if(project.team === null && project.status === 'on_hold') {
-                console.log('yes......')
-                filteredBody.status = 'active';
-            }
-        }
 
         // if status is here
         if (filteredBody.status) {
@@ -194,7 +181,7 @@ const updateProject = catchAsync(
             if (!allowedStatus.includes(filteredBody.status)) return next(new AppError(400, `Only status can set as ${allowedStatus.join(', ')}`))
         }
 
-        if(filteredBody.team === null) {
+        if (filteredBody.team === null) {
             filteredBody.status = 'on_hold'
         }
 
@@ -210,6 +197,79 @@ const updateProject = catchAsync(
         })
     }
 )
+
+/**
+ * changeProjectTeam
+ * admin only : change team of  a particular project by id.
+ * PATCH /api/v1/projects/:id/change-team
+ */
+const changeProjectTeam = async (req, res, next) => {
+    const session = await mongoose.startSession();
+    try {
+        // start the session
+        session.startTransaction();
+
+        // Find team
+        const project = await Projects.findById(req.params.id).populate('team', 'teamLead').session(session);
+        if (!project) return abortAndNext(session, next, new AppError(404, 'Project is not found'));
+
+        // then if project is archived or cancelled
+        if (project.status === 'archived' || project.status === 'cancelled') return abortAndNext(session, next, new AppError(400, `Project is ${project.status}`));
+
+        // If request body is invalid
+        if (!req.body) return abortAndNext(session, next, new AppError(400, 'Not valid request body'));
+
+        // Filterd allowed fields which are available 
+        const filteredBody = filtered(req.body, 'team');
+
+        if (filteredBody.team === undefined) return abortAndNext(session, next, new AppError(400, 'Team is required'));
+
+        // check if team is here
+        if (filteredBody.team) {
+            // find team
+            const team = await Teams.findById(filteredBody.team).select('isActive').session(session);
+            if (!team) return abortAndNext(session, next, new AppError(404, 'Team is not found'));
+
+            // If team is not active
+            if (!team.isActive) return abortAndNext(session, next, new AppError(400, 'Team is not active'));
+
+            if (project.team === null && project.status === 'on_hold') filteredBody.status = 'active';
+        }
+
+        if (filteredBody.team === null) {
+            filteredBody.status = 'on_hold'
+        }
+
+        await Issues.updateMany(
+            {
+                status: { $nin: ['completed'] },
+                project: project.id
+            },
+            { assignedTo: null },
+            { session }
+        )
+
+        const updatedProject = await Projects.findByIdAndUpdate(
+            req.params.id,
+            filteredBody,
+            { new: true, runValidators: true, session }
+        ).populate('team', 'title')
+
+        await session.commitTransaction();
+
+        res.status(200).json({
+            success: true,
+            data: updatedProject
+        })
+    } catch (err) {
+        console.log("yess.....")
+        await session.abortTransaction(); // ← rollback everything if any operation fails
+        next(err)
+    } finally {
+        await session.endSession(); // ← always end session
+    }
+}
+
 
 /**
  * deleteProject
@@ -296,7 +356,7 @@ const getProjectIssues = catchAsync(
 
         const stripedOperatorQueryParams = stripOperators(filteredQueryParams);
 
-        if(req.user.role === 'member' && stripedOperatorQueryParams.assignedTo) {
+        if (req.user.role === 'member' && stripedOperatorQueryParams.assignedTo) {
             if (stripedOperatorQueryParams.assignedTo !== req.user.id) {
                 delete stripedOperatorQueryParams.assignedTo;
             }
@@ -344,4 +404,5 @@ module.exports = {
     deleteProject,
     getProjectIssues,
     activeProject,
+    changeProjectTeam,
 };
