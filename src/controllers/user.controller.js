@@ -61,7 +61,7 @@ const getAllUsers = catchAsync(
         // Adding Api features(filter, search, sort, pagination) to query
         const features = new ApiFeatures(Users.find(), stripedOperatorQueryParams)
             .filter()
-            .search('name', 'email') // Search in name AND email fields
+            .search('name') // Search in name fields
             .sort('createdAt', '-createdAt', 'updatedAt', '-updatedAt')
             .pagination()
 
